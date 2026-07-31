@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>国語読解マスター - コクリュウ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kosugi+Maru&family=Noto+Sans+JP:wght@400;700;900&family=Noto+Serif+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f0fdf4;
+            color: #334155;
+        }
+        h1, h2, h3, .pop-font {
+            font-family: 'Kosugi Maru', sans-serif;
+        }
+        .marker-yellow { background: linear-gradient(to right, transparent 60%, #fef08a 60%); }
+        .marker-blue { background: linear-gradient(to right, transparent 60%, #bfdbfe 60%); }
+        .marker-pink { background: linear-gradient(to right, transparent 60%, #fbcfe8 60%); }
+        .wavy-underline {
+            text-decoration: underline;
+            text-decoration-style: wavy;
+            text-decoration-color: #ef4444;
+            text-underline-offset: 6px;
+        }
+        .card-enter {
+            animation: slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: #86efac;
+            border-radius: 10px;
+        }
+        /* 縦書き用のクラス */
+        .tategaki-layout {
+            writing-mode: vertical-rl;
+            font-family: 'Noto Serif JP', serif;
+        }
+        .tategaki-upright { text-orientation: upright; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-emerald-50">
+
+    <nav class="w-full text-white flex-none z-10">
+        <div class="flex items-center justify-between p-2 bg-emerald-700 shadow-md">
+            <h1 class="text-xl font-bold tracking-wider flex items-center gap-2 px-2">
+                <span>🐉</span> 読解マスター
+            </h1>
+        </div>
+        <div id="menu-items" class="flex flex-row overflow-x-auto custom-scroll p-2 gap-2 whitespace-nowrap bg-emerald-600 shadow-inner">
+            <!-- タグ生成エリア -->
+        </div>
+    </nav>
+
+    <div class="flex-grow relative flex overflow-hidden w-full h-full p-2 md:p-4">
+        <main id="main-area" class="flex-grow overflow-x-auto overflow-y-auto relative tategaki-layout custom-scroll whitespace-nowrap w-full h-full bg-transparent rounded-xl">
+            <!-- コンテンツ生成エリア -->
+        </main>
+
+        <div class="absolute bottom-4 right-4 pointer-events-none z-20 flex gap-3">
+            <button id="btn-prev-floating" class="pointer-events-auto bg-white text-emerald-700 font-bold py-3 px-6 rounded-full shadow-lg border-2 border-emerald-200 hover:bg-emerald-50 transition transform hover:-translate-y-1 font-sans tracking-widest flex items-center gap-2">
+                <span>◀</span> 前へ
+            </button>
+            <button id="btn-next-floating" class="pointer-events-auto bg-emerald-600 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-emerald-500 transition transform hover:-translate-y-1 font-sans tracking-widest flex items-center gap-2">
+                <span id="next-text">次へ</span> ▶
+            </button>
+        </div>
+    </div>
+
+    <div id="ai-modal" class="fixed inset-0 bg-slate-900 bg-opacity-80 z-50 hidden flex-col items-center justify-center p-2 md:p-4 font-sans" style="writing-mode: horizontal-tb; text-orientation: mixed;">
+        <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl flex flex-col h-[95vh] md:h-[85vh] overflow-hidden transform transition-all scale-95 opacity-0" id="ai-modal-content">
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-4 text-white flex justify-between items-center flex-none">
+                <h2 class="text-xl font-bold flex items-center gap-2" style="font-family: 'Kosugi Maru', sans-serif;">
+                    📝 実践特訓：<span id="ai-pattern-name"></span>
+                </h2>
+                <button onclick="closeAIModal()" class="text-white hover:text-indigo-200 text-3xl leading-none">&times;</button>
+            </div>
+            <!-- 問題エリア（縦書き）と入力エリア（横書き）を分割 -->
+            <div id="ai-body" class="flex-grow flex flex-col md:flex-row overflow-hidden bg-slate-50 w-full"></div>
+        </div>
+    </div>
+
+    <script>
+        const categories = [
+            {
+                id: 1, title: "語彙・言語知識", subtitle: "STAGE 1 : 基礎力",
+                items: [
+                    {
+                        name: "同音異義語の漢字", question: "文の前後を見て、正しい漢字を選ぶ問題",
+                        example: "宇宙空間で、地球の<span class='wavy-underline text-orange-600 font-bold'>エイセイ</span>軌道をまわる人工物。",
+                        logic: "「エイセイ」には「衛星（星）」と「衛生（清潔にする）」がある。<br>ここでは<span class='font-bold text-blue-600'>「宇宙」「軌道」「まわる」</span>という言葉があるから、星に関する<span class='marker-yellow font-bold text-lg'>「衛星」</span>が正解だと推理できる！",
+                        technique: "【名探偵の術】カタカナの近くにある「ヒントの言葉」に丸をつけよう！",
+                        practices: [
+                            {
+                                passage: "今回の不祥事について、社長の責任を厳しくツイキュウするべきだ。",
+                                question: "カタカナの「ツイキュウ」を正しい漢字に直しなさい。",
+                                sampleAnswer: "追及",
+                                explanation: "【高校入試頻出】「ツイキュウ」の使い分け。責任や逃げるものを追い詰める時は「追及」、学問や真理を深く調べる時は「追究」、目的のものを手に入れようとする時は「追求」です。"
+                            },
+                            {
+                                passage: "憲法によって、国民の基本的人権はホショウされている。",
+                                question: "カタカナの「ホショウ」を正しい漢字に直しなさい。",
+                                sampleAnswer: "保障",
+                                explanation: "【高校入試頻出】権利や安全が侵されないよう保護する時は「保障」、間違いがないと請け合う時は「保証」、損害を補い償う時は「補償」となります。"
+                            },
+                            {
+                                passage: "伝統を受け継ぐだけでなく、新たな文化をソウゾウしていくことが求められる。",
+                                question: "カタカナの「ソウゾウ」を正しい漢字に直しなさい。",
+                                sampleAnswer: "創造",
+                                explanation: "新しいものを初めて作り出すという意味なので「創造」です。頭の中で思い浮かべる「想像」と間違えないようにしましょう。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "語句の意味", question: "難しい言葉の意味を推測する問題",
+                        example: "彼はどんなピンチでも<span class='bg-red-100 px-1 font-bold'>ひょうひょうと</span>している。<br><span class='text-sm text-gray-500 font-sans'>(ア)怒って (イ)こだわらずケロリと (ウ)悲しんで</span>",
+                        logic: "わからない言葉は、選択肢を**文の中に代入（入れ替え）**して読んでみよう。<br>「どんなピンチでも<span class='marker-pink font-bold'>こだわらずケロリと</span>している」が一番しっくりくるね！",
+                        technique: "【代入ゲーム】選択肢の言葉をそのまま当てはめて、一番自然な日本語を探せ！",
+                        practices: [
+                            {
+                                passage: "彼とは幼なじみで、どんなことでも話せる気が置けない仲だ。",
+                                question: "「気が置けない」の意味として適切なものを選びなさい。\nア）気を配る必要がなく、遠慮がいらない\nイ）油断ができず、気をつけなければならない\nウ）気が合わず、仲良くできない",
+                                sampleAnswer: "ア",
+                                explanation: "「気が置けない」は「気遣いや遠慮をする必要がない」というプラスの意味の慣用句です。イのように誤用しやすいので入試でよく狙われます。"
+                            },
+                            {
+                                passage: "この新しいプロジェクトが成功するかどうか、今回の市場調査が試金石となるだろう。",
+                                question: "「試金石（しきんせき）」の意味を答えなさい。",
+                                sampleAnswer: "価値や力量などを判定する目安となる物事。",
+                                explanation: "もともとは金の品質を調べる石のことです。そこから転じて、「実力や価値を見極めるテスト・基準」という意味で使われます。"
+                            },
+                            {
+                                passage: "先生から合唱コンクールの指揮者を任されたが、私には役不足だと思い、引き受けるのをためらった。",
+                                question: "この文章における「役不足」の使い方は正しいか、間違っているか。",
+                                sampleAnswer: "間違っている（誤用）",
+                                explanation: "「役不足」は「本人の実力に対して、与えられた役目が軽すぎること」を意味します。自分がふさわしくない（実力不足）と言う場合は「力不足」を使います。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "「ない」の識別", question: "「ない」がどの使われ方をしているか見分ける問題",
+                        example: "A：私は明日、学校へ行か<span class='border-l-2 border-red-500 font-bold px-1'>ない</span>。<br>B：この道はとても危な<span class='border-l-2 border-blue-500 font-bold px-1'>ない</span>？",
+                        logic: "「ない」を<span class='marker-yellow font-bold'>「ぬ」</span>に変えて読んでみよう。<br>Aは「行か<span class='text-red-500 font-bold'>ぬ</span>」で意味が通じる（＝助動詞）。<br>Bは「危な<span class='text-blue-500 font-bold'>ぬ</span>」で変な日本語になる（＝形容詞の一部）。",
+                        technique: "【「ぬ」変換の魔法】迷ったら「ぬ」に変えて発音してみるべし！",
+                        practices: [
+                            {
+                                passage: "ア：この絵はあまり美しくない。\nイ：明日は雪が降らないだろう。\nウ：そんなことは知らない。",
+                                question: "形容詞の一部である「ない」を一つ選びなさい。",
+                                sampleAnswer: "ア",
+                                explanation: "「ぬ」変換の魔法を使います。ア「美しくぬ（×）」、イ「降らぬ（○）」、ウ「知らぬ（○）」。ぬに変えて意味が通じない「ア」が形容詞（美しくない）の一部です。"
+                            },
+                            {
+                                passage: "その提案には、私は絶対に賛成できない。",
+                                question: "傍線部の「ない」と同じ働きのものを次から選びなさい。\nア）今日はなんだか気分が優れない。\nイ）机の上には何もない。\nウ）彼にはもったいない言葉だ。",
+                                sampleAnswer: "ア",
+                                explanation: "問題文の「できない」は「できぬ」と言い換えられるので【助動詞】です。選択肢の中で「ぬ」にできるのは、アの「優れぬ」だけです（イとウは形容詞）。"
+                            },
+                            {
+                                passage: "遠くの景色がよく見えないので、眼鏡をかけた。",
+                                question: "この「ない」は助動詞か、それとも形容詞か。",
+                                sampleAnswer: "助動詞",
+                                explanation: "「見えぬ」と言い換えても意味が通じるため、打ち消しの助動詞です。"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 2, title: "構造・文脈把握", subtitle: "STAGE 2 : ミクロの論理",
+                items: [
+                    {
+                        name: "指示語（これ・それ）", question: "「それ」が何を指しているか探す問題",
+                        example: "太郎は昨日、駅前で<span class='border-l-4 border-emerald-400 pl-1'>赤い自転車</span>を買った。<br>彼は<span class='bg-yellow-200 px-1 font-bold'>それ</span>に乗って、海まで出かけた。",
+                        logic: "指示語の答えは<span class='font-bold text-red-600'>「9割が直前、1割が直後」</span>にある。<br>すぐ前の文をさかのぼり、「それ」の場所に「赤い自転車」を<span class='marker-pink font-bold'>代入して読んで</span>、意味が通じるか確認しよう。",
+                        technique: "【直前バックドロップ】すぐ前を探し、必ず「代入」して確認せよ！",
+                        practices: [
+                            {
+                                passage: "現代は情報化社会であり、誰もが簡単に知識を得ることができる。しかし、【こうした状況】は、自ら深く考える力を奪ってしまう危険性も秘めている。",
+                                question: "【こうした状況】が指している内容を、本文中から22文字で抜き出しなさい。",
+                                sampleAnswer: "誰もが簡単に知識を得ることができる",
+                                explanation: "指示語の直前を探します。代入して「誰もが簡単に知識を得ることができる（という）状況」と繋げると意味がぴったり合います。"
+                            },
+                            {
+                                passage: "動物たちは過酷な自然環境の中で生き残るため、様々な工夫をしている。保護色で身を隠したり、冬眠してエネルギーの消費を抑えたりするのだ。人間もまた、【それ】に学ぶべき点は多い。",
+                                question: "【それ】が指している内容を、「〜こと。」という形で25字以内で答えなさい。",
+                                sampleAnswer: "動物たちが自然環境の中で生き残るためにしている様々な工夫。（28字）→ 動物たちが生き残るためにしている様々な工夫。（22字）",
+                                explanation: "指示語は直前だけでなく、少し前の文全体をまとめていることもあります。「保護色〜」は具体例なので、その前にある抽象的なまとめ「動物たちが〜工夫」を抜き出して形を整えます。"
+                            },
+                            {
+                                passage: "私は驚いた。なんと、部屋の真ん中に【こんなもの】が置かれていたのだ。それは、私が子供の頃に失くしたはずの大切なオルゴールだった。",
+                                question: "【こんなもの】が指す内容を抜き出しなさい。",
+                                sampleAnswer: "私が子供の頃に失くしたはずの大切なオルゴール",
+                                explanation: "指示語の「1割が直後」のパターンです。「〜のだ。それは、〇〇だった」と後ろで説明されていることに気づきましょう。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "接続語の補充", question: "空欄に「だから」「しかし」などを入れる問題",
+                        example: "外は土砂降りの雨だった。<br><span class='border-2 border-slate-400 rounded px-4 py-1 font-bold'>　　</span>、サッカーの試合は予定通り行われた。",
+                        logic: "前の文は「土砂降り（普通は中止）」。後の文は「試合をした」。<br>つまり、予想と<span class='font-bold text-blue-600'>逆方向</span>に話が進んでいる。だからここには<span class='marker-blue font-bold'>「しかし」</span>が入る！",
+                        technique: "【矢印ナビゲーション】順接（→）か、逆接（↔）か、言い換え（＝）か、矢印を書き込もう！",
+                        practices: [
+                            {
+                                passage: "彼は毎日3時間、欠かさずピアノの練習を続けた。（　　　）、全国コンクールで優勝することができた。",
+                                question: "空欄に入る最も適切な接続詞を次から選びなさい。\nア）なぜなら　イ）したがって　ウ）ところが",
+                                sampleAnswer: "イ",
+                                explanation: "前は「練習を続けた」、後は「優勝した」。原因から妥当な結果に繋がっている「順接（→）」なので、「したがって（だから）」が入ります。"
+                            },
+                            {
+                                passage: "日本は海に囲まれた島国である。（　　　）、古くから魚介類を中心とした独自の食文化が発展してきた。",
+                                question: "空欄に入る最も適切な接続詞を選びなさい。\nア）たとえば　イ）そのため　ウ）あるいは",
+                                sampleAnswer: "イ",
+                                explanation: "「島国である」ことが原因で「食文化が発展」という結果になっています。順接を表す「そのため」が正解です。"
+                            },
+                            {
+                                passage: "人間は失敗から学ぶ生き物だ。（　　　）、エジソンは数千回の失敗を繰り返して白熱電球を発明した。",
+                                question: "空欄に入る最も適切な接続詞を選びなさい。\nア）つまり　イ）しかし　ウ）たとえば",
+                                sampleAnswer: "ウ",
+                                explanation: "前は「人間は失敗から学ぶ」という抽象的なまとめ。後は「エジソン」という具体的な人物の話。抽象から具体に移動しているので「たとえば」が入ります。"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 3, title: "内容説明・論理展開", subtitle: "STAGE 3 : 説明文の中心",
+                items: [
+                    {
+                        name: "どういうことか", question: "難しい表現を、別の言葉で説明する問題",
+                        example: "AIの進化は、まさに<span class='wavy-underline text-orange-600 font-bold'>諸刃の剣</span>である。<br>〜中略〜<br>つまり、生活を便利にする<span class='marker-yellow font-bold'>メリット</span>がある一方で、仕事を奪う<span class='marker-blue font-bold'>デメリット</span>もあるということだ。",
+                        logic: "「どういうことか」と聞かれたら、<span class='font-bold text-red-600'>同じ意味の別の表現（＝）</span>を探す合図。<br>特に<span class='bg-gray-200 px-1 font-bold'>「つまり」「すなわち」</span>の後は、分かりやすく言い直してくれている大チャンス！",
+                        technique: "【イコール探し】「つまり」「すなわち」の後ろに正解が落ちている！",
+                        practices: [
+                            {
+                                passage: "言葉は時として「凶器」になる。すなわち、何気なく放った一言が、相手の心を深く傷つけてしまうことがあるのだ。",
+                                question: "「凶器になる」とはどういうことですか。本文中の言葉を使って説明しなさい。",
+                                sampleAnswer: "何気なく放った一言が、相手の心を深く傷つけてしまうということ。",
+                                explanation: "イコール探しの法則です。「すなわち」という強力な言い換えワードの後ろにある文が、そのまま正解になります。"
+                            },
+                            {
+                                passage: "情報が溢れる現代において、私たちは「フィルターバブル」の中にいる。自分が見たい情報ばかりが表示され、異なる意見や新しい価値観に触れる機会が失われている状態のことだ。",
+                                question: "「フィルターバブルの中にいる」とはどういう状態ですか。本文の言葉を使って書きなさい。",
+                                sampleAnswer: "自分が見たい情報ばかりが表示され、異なる意見や新しい価値観に触れる機会が失われている状態。",
+                                explanation: "直後の文に「〜状態のことだ。」と分かりやすく説明されています。指示語と同様に、すぐ後ろをチェックしましょう。"
+                            },
+                            {
+                                passage: "彼は会議で常に「風見鶏」のような態度をとる。周囲の意見をうかがい、その時の空気や権力者に合わせて自分の主張をコロコロと変えるのだ。",
+                                question: "「風見鶏のような態度」とはどのような態度か。",
+                                sampleAnswer: "周囲の意見や空気に合わせて、自分の主張を簡単に変える態度。",
+                                explanation: "比喩（例え）の問題です。比喩のすぐ後ろで、筆者が「どういうことか」を具体的に解説してくれています。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "なぜか（理由説明）", question: "傍線部の理由を探す問題",
+                        example: "メロスは<span class='bg-red-200 px-1 font-bold'>激怒した</span>。邪悪な王のやり方が<span class='border-l-4 border-blue-400 pl-1'>許せなかったからだ。</span>",
+                        logic: "「なぜか」の答えの文末は、必ず「～<span class='marker-pink font-bold'>から。</span>」「～<span class='marker-pink font-bold'>ため。</span>」になる。<br>本文中からこの言葉を全力で探せば、それがそのまま答えになることが多い！",
+                        technique: "【文末レーダー】本文中の「～から」「～ので」を血眼になって探せ！",
+                        practices: [
+                            {
+                                passage: "深海魚の多くは体が赤い。赤い光は海の中を深く進むことができないため、深海では赤い体色が黒く見え、敵から身を隠すのに有利だからである。",
+                                question: "深海魚の多くは体が赤いのはなぜですか。本文の言葉を使って答えなさい。",
+                                sampleAnswer: "深海では赤い体色が黒く見え、敵から身を隠すのに有利だから。",
+                                explanation: "文末レーダー発動！「〜からである。」で終わっている部分を探します。その直前の「深海では〜有利だから」が理由です。"
+                            },
+                            {
+                                passage: "私は走るのが大嫌いだった。しかし、マラソン大会で沿道の人たちが大きな声で応援してくれたことで、最後まで走り切る喜びを知り、今では走ることが好きになった。",
+                                question: "筆者が「走ることが好きになった」のはなぜですか。",
+                                sampleAnswer: "沿道の人たちの応援で、最後まで走り切る喜びを知ったから。",
+                                explanation: "「〜ことで」「〜おかげで」といった言葉も理由を表すサインになります。文末は必ず「〜から」で結びましょう。"
+                            },
+                            {
+                                passage: "現代人は慢性的な睡眠不足に陥っている。夜遅くまでスマートフォンやパソコンの強い光を浴び続けることで、脳が昼間だと錯覚し、眠気を誘うホルモンが分泌されにくくなるためだ。",
+                                question: "現代人が睡眠不足になりやすい理由を抜き出しなさい。",
+                                sampleAnswer: "夜遅くまでスマートフォンやパソコンの強い光を浴び続けることで、脳が昼間だと錯覚し、眠気を誘うホルモンが分泌されにくくなるため。",
+                                explanation: "文末が「〜ためだ。」で終わっている一文がそのまま理由になります。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "具体と抽象", question: "筆者の意見と、その例え話を見分ける問題",
+                        example: "<span class='border-l-4 border-red-400 pl-1 font-bold'>フルーツにはビタミンが豊富だ。</span><br><span class='bg-yellow-200 font-bold px-1 rounded'>例えば</span>、<span class='border-l-4 border-blue-400 border-dotted pl-1'>レモンやイチゴには…</span>",
+                        logic: "「例えば」という言葉が超重要！<br>「例えば」の<span class='font-bold text-red-500'>前</span>にあるのが「筆者の言いたいこと（まとめ）」。<br>「例えば」の<span class='font-bold text-blue-500'>後</span>にあるのが「具体的なお話」だ。",
+                        technique: "【『例えば』チョップ】「例えば」を基準に、前（まとめ）と後ろ（具体例）を真っ二つに割れ！",
+                        practices: [
+                            {
+                                passage: "異文化を理解するには、まず相手の歴史を知ることが重要である。例えば、その国の伝統的な祭りや建築物がどのような背景で生まれたのかを知れば、彼らの価値観が見えてくる。",
+                                question: "筆者がこの段落で一番伝えたい「まとめ」の文を抜き出しなさい。",
+                                sampleAnswer: "異文化を理解するには、まず相手の歴史を知ることが重要である。",
+                                explanation: "「例えばチョップ」です！「例えば」の前にあるのが筆者の言いたいこと（抽象）、後ろにあるのが具体的な説明です。"
+                            },
+                            {
+                                passage: "スポーツには、人を成長させる力がある。野球でチームワークを学んだり、陸上で自己の限界に挑戦したりすることで、肉体だけでなく精神も鍛えられるのだ。",
+                                question: "「具体例」として挙げられている部分を2つ答えなさい。",
+                                sampleAnswer: "野球でチームワークを学ぶこと、陸上で自己の限界に挑戦すること",
+                                explanation: "「例えば」という言葉がなくても、「野球」「陸上」という具体的なスポーツ名が出ている部分が具体例だと見抜きましょう。"
+                            },
+                            {
+                                passage: "外来種の持ち込みは生態系を破壊する。マングースが固有種の鳥を減らしてしまった沖縄の事例がその典型だ。私たちは安易な持ち込みを絶対に防がねばならない。",
+                                question: "この文章の「抽象（筆者の主張）」と「具体（例）」をそれぞれ簡潔に答えなさい。",
+                                sampleAnswer: "抽象：外来種の持ち込みは生態系を破壊するため防ぐべきだということ。\n具体：マングースが沖縄の固有種の鳥を減らした事例。",
+                                explanation: "まとめ（主張）の間に、具体例（マングース）が挟まっているパターンです。何が一番言いたいことなのかを整理しましょう。"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 4, title: "心情・情景把握", subtitle: "STAGE 4 : 物語文の中心",
+                items: [
+                    {
+                        name: "気持ちの推測", question: "行動や様子から気持ちを当てる問題",
+                        example: "太郎は<span class='wavy-underline text-orange-600 font-bold'>顔を真っ赤にして、うつむいた</span>。",
+                        logic: "「恥ずかしい」と直接書かれていなくても、<span class='font-bold text-blue-600'>動作（顔が赤い、うつむく）</span>から推理する。<br>心臓がドキドキしているのか、怒っているのか、動作の裏を読もう。",
+                        technique: "【名探偵のプロファイル】「動作・セリフ・表情」は、気持ちを隠す暗号だ！",
+                        practices: [
+                            {
+                                passage: "合格発表の掲示板を見た瞬間、彼女は両手で顔を覆い、その場にへたり込んで肩を震わせた。",
+                                question: "この時の彼女の心情として、適切なものを選びなさい。\nア）合格して安堵している　イ）不合格で深い絶望と悲しみに暮れている　ウ）寒さで震えている",
+                                sampleAnswer: "イ",
+                                explanation: "「へたり込む」「肩を震わせる」というマイナスの動作から、ショックを受けて泣いている（悲しんでいる）状態だと推理できます。"
+                            },
+                            {
+                                passage: "花瓶を割ってしまった僕に、母は何も言わず、ただ静かにほうきで破片を集め始めた。僕は冷や汗をかきながら、その背中を見つめていた。",
+                                question: "「冷や汗をかきながら」から読み取れる「僕」の気持ちを書きなさい。",
+                                sampleAnswer: "母に怒られるのではないかと恐れ、焦る気持ち。",
+                                explanation: "「冷や汗」は焦りや恐怖のサインです。無言の母に対して「ヤバい、怒られる」と怯えている気持ちを表現しましょう。"
+                            },
+                            {
+                                passage: "ずっと練習してきたピアノの発表会。出番の直前、私の心臓は早鐘のように鳴り、手は氷のように冷たくなっていた。",
+                                question: "この時の「私」の気持ちを漢字二文字で答えなさい。",
+                                sampleAnswer: "緊張",
+                                explanation: "「心臓がバクバクする（早鐘）」「手が冷たくなる」というのは、極度の「緊張」状態を表す典型的な身体の描写です。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "心情の変化", question: "最初と最後で気持ちがどう変わったか",
+                        example: "最初は<span class='text-blue-500 font-bold'>不安だった</span>が、<span class='bg-yellow-200 px-1'>友達に励まされた</span>ことで、最後は<span class='text-red-500 font-bold'>勇気が出た</span>。",
+                        logic: "気持ちが変わるには、必ず**きっかけ（事件・出来事）**がある。<br>記述問題が出たら、<span class='marker-pink font-bold'>「最初はAだったが、Bを通して、Cになった」</span>という型に当てはめよう！",
+                        technique: "【ビフォーアフターの型】「前(A) → きっかけ(B) → 後(C)」の順番で書け！",
+                        practices: [
+                            {
+                                passage: "田舎への引っ越しが決まり、私は友達と離れるのが嫌で毎日泣いていた。しかし、引っ越し先で近所のおばあちゃんが温かいおはぎをくれた時、少しだけこの町が好きになれる気がした。",
+                                question: "私の気持ちはどのように変化したか。「〜が、〜ことで、〜になった。」という形に合わせて書きなさい。",
+                                sampleAnswer: "引っ越しが嫌で悲しかったが、近所のおばあちゃんが温かく接してくれたことで、新しい町に少し前向きな気持ちになった。",
+                                explanation: "ビフォーアフターの型！前（引っ越しが嫌で悲しい）→きっかけ（おばあちゃんの優しさ）→後（前向きになった）を整理して書きます。"
+                            },
+                            {
+                                passage: "部活のレギュラーから外され、僕はもう辞めてしまおうかと腐っていた。その日の帰り道、キャプテンが「お前のパス回しがチームには絶対必要なんだ」と引き止めてくれ、僕の目からポロポロと涙がこぼれた。",
+                                question: "僕の気持ちの変化を説明しなさい。",
+                                sampleAnswer: "レギュラーから外されて落ち込み部活を辞めようとしていたが、キャプテンに必要とされたことで、嬉しさと再び頑張ろうとする気持ちになった。",
+                                explanation: "前（腐っていた）→きっかけ（キャプテンの言葉）→後（涙を流して心が動いた＝救われた/嬉しかった）。文脈から「涙」は感動や喜びの涙だと推測します。"
+                            },
+                            {
+                                passage: "初めての登山は足が重く、「なんでこんな辛い思いをして登るんだ」と後悔ばかりだった。しかし、山頂に立ち、眼下に広がる雲海を見た瞬間、これまでの疲れが一気に吹き飛んだ。",
+                                question: "登山の前と後での気持ちの変化を答えなさい。",
+                                sampleAnswer: "最初は登山を辛く感じて後悔していたが、山頂からの美しい景色を見たことで、登ってよかったという達成感と喜びに変わった。",
+                                explanation: "前（辛い・後悔）→きっかけ（山頂の景色）→後（疲れが吹き飛ぶ＝達成感・感動）。これも定番のビフォーアフター問題です。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "情景描写の秘密", question: "風景の描写が表す意味を読み取る",
+                        example: "テストで0点を取った帰り道。<br><span class='border-l-4 border-slate-400 pl-1 font-bold text-slate-500'>冷たい雨がポツポツと降り始めた。</span>",
+                        logic: "物語文の天気や風景は、登場人物の<span class='font-bold text-blue-600'>心の鏡</span>。<br>「雨・暗い・寒い」＝マイナスな気持ち（悲しみ）。<br>「晴れ・明るい・暖かい」＝プラスな気持ち（喜び）。",
+                        technique: "【お天気シンクロ】天気が悪い時は、主人公の心も土砂降りだ！",
+                        practices: [
+                            {
+                                passage: "ずっと片思いしていた彼に、思い切って告白したが振られてしまった。帰り道、空には分厚い黒雲が立ち込め、冷たい北風が私の頬を叩いた。",
+                                question: "この情景描写は、主人公のどのような心情を表していますか。",
+                                sampleAnswer: "失恋して暗く沈んだ、冷たく悲しい気持ち。",
+                                explanation: "お天気シンクロの法則！「黒雲」「冷たい北風」というマイナスな風景は、振られて悲しんでいる主人公の心をそのまま映し出しています。"
+                            },
+                            {
+                                passage: "クラス全員で挑んだ合唱コンクールで見事金賞を獲得した。学校を出ると、西の空には美しい夕焼けが広がり、秋の心地よい風が私たちを包み込んだ。",
+                                question: "この情景描写が表している心情を答えなさい。",
+                                sampleAnswer: "金賞を獲得した達成感と、晴れやかで温かい気持ち。",
+                                explanation: "「美しい夕焼け」「心地よい風」はプラスの表現。努力が報われた喜びや、穏やかな達成感を表しています。"
+                            },
+                            {
+                                passage: "親友にひどいことを言ってしまった。部屋に一人でいると、窓の外からカラスの不気味な鳴き声が聞こえ、急に部屋の空気が冷たくなったように感じた。",
+                                question: "この情景描写が表す主人公の気持ちはどのようなものか。",
+                                sampleAnswer: "親友を傷つけてしまったことへの罪悪感や、孤独で不安な気持ち。",
+                                explanation: "「不気味な鳴き声」「空気が冷たい」は、主人公の心の中の不安や後悔、自分を責める暗い気持ちとリンクしています。"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 5, title: "要旨・全体把握", subtitle: "STAGE 5 : マクロの論理",
+                items: [
+                    {
+                        name: "筆者の主張", question: "文章全体で一番伝えたいことを選ぶ問題",
+                        example: "（第1段落）〜〜<br>（真ん中）〜〜<br>（最終段落）だからこそ、我々は<span class='marker-yellow font-bold text-lg'>〇〇するべきなのだ</span>。",
+                        logic: "説明文の場合、筆者の言いたいことは<span class='font-bold text-red-500'>「最初」と「最後」</span>に集中している。<br>特に「～べきだ」「～なのだ」という強い言葉の近くに正解がある！",
+                        technique: "【サンドイッチ戦法】真ん中の具より、最初と最後のパン（主張）を味わえ！",
+                        practices: [
+                            {
+                                passage: "（前略）便利になった現代社会において、私たちは自然と触れ合う機会を失いつつある。しかし、人間も自然の一部である以上、自然との繋がりを断ち切って生きることはできない。だからこそ、私たちはもっと意識して自然の中に身を置き、その声に耳を傾けるべきなのだ。",
+                                question: "この文章で筆者が最も主張したいことは何ですか。",
+                                sampleAnswer: "意識して自然の中に身を置き、自然と触れ合う機会をもつべきだということ。",
+                                explanation: "サンドイッチ戦法！説明文の結論は一番最後にあります。「〜べきなのだ」という強い言葉に注目して抜き出します。"
+                            },
+                            {
+                                passage: "言葉は変化するものである。「ら抜き言葉」を日本語の乱れだと非難する声もあるが、平安時代の言葉と現代の言葉が違うように、時代に合わせて言葉が変化するのは当然の現象である。変化を恐れるのではなく、その時代の新しいコミュニケーションの形として受け入れる姿勢が必要ではないだろうか。",
+                                question: "筆者の主張として適切なものを選びなさい。\nア）ら抜き言葉は日本語の乱れなので絶対に直すべきだ。\nイ）言葉が時代に合わせて変化することは当然であり、受け入れる姿勢が必要だ。\nウ）平安時代の言葉に戻して話す努力をするべきだ。",
+                                sampleAnswer: "イ",
+                                explanation: "最後の文「〜受け入れる姿勢が必要ではないだろうか。」が筆者の主張（言いたいこと）です。"
+                            },
+                            {
+                                passage: "（第一段落）グローバル化が進む中、外国語を学ぶ重要性は高まっている。（中略）しかし、外国語を学ぶ前に、まず自分自身の国の文化や歴史を深く理解していなければ、真の国際交流は成り立たない。自国の文化を語れない人間が、どうして他国の人と深く理解し合えるだろうか。",
+                                question: "筆者が一番言いたいことは何か、簡潔にまとめなさい。",
+                                sampleAnswer: "真の国際交流のためには、外国語を学ぶ前にまず自国の文化や歴史を深く理解することが重要だということ。",
+                                explanation: "最後（結論部分）の「しかし、〜」以降に筆者の強い主張が書かれています。反語（〜だろうか、いやできない）にも筆者の強い思いが表れます。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "内容合致", question: "本文の内容と合っている選択肢を選ぶ問題",
+                        example: "ア：筆者は、<span class='border-l-2 border-red-500 font-bold px-1'>すべての</span>若者がスマホを捨てるべきだと言っている。 ❌",
+                        logic: "最後まで読んでから解こうとすると忘れる。<br>1〜2段落読んだら選択肢をチェックする**「同時進行」**がコツ。<br>また、「絶対に～」「すべて～」という<span class='font-bold text-red-600'>極端な言葉</span>がある選択肢は、大体間違いだ！",
+                        technique: "【極端ワードの罠】「すべて」「絶対に」を見たら、まずは疑ってかかれ！",
+                        practices: [
+                            {
+                                passage: "人工知能（AI）は、一部の単純作業を自動化し、人間の仕事を効率化する手助けをしてくれる。しかし、創造性や感情を必要とする仕事は、人間にしかできない領域として残るだろう。",
+                                question: "本文の内容と合っているものを選びなさい。\nア）AIの進化により、人間の仕事はすべて奪われてしまう。\nイ）AIは単純作業を自動化できるが、創造性や感情が必要な仕事は人間が行う。\nウ）AIは絶対に間違いを起こさない完璧な存在である。",
+                                sampleAnswer: "イ",
+                                explanation: "極端ワードの罠！アの「すべて」、ウの「絶対に」が入っている選択肢は×です。本文に書かれている通りの「イ」が正解です。"
+                            },
+                            {
+                                passage: "読書は知識を得るだけでなく、他人の人生を疑似体験できる素晴らしい行為だ。ただし、どんな本でも読めば良いというわけではなく、自分の成長に繋がる良書を選ぶ目を持つことも大切である。",
+                                question: "本文の内容と合致するものを選びなさい。\nア）本を読めば読むほど、すべての人が必ず成長できる。\nイ）読書は知識を得るだけでなく、他人の人生を疑似体験できる。\nウ）漫画や雑誌などの本は絶対に読んではならない。",
+                                sampleAnswer: "イ",
+                                explanation: "アの「すべての人が必ず」、ウの「絶対に」は本文には書かれていない極端な表現です。"
+                            },
+                            {
+                                passage: "日本の森林面積は国土の約3分の2を占めているが、林業の担い手不足により、手入れが行き届かない人工林が増加しているのが現状だ。",
+                                question: "本文の内容として正しいか、間違っているか。\n「日本の森林は手入れが完璧に行き届いており、林業の働き手は十分に足りている。」",
+                                sampleAnswer: "間違っている",
+                                explanation: "本文には「担い手不足」「手入れが行き届かない人工林が増加」と書かれているため、正反対の内容です。"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 6, title: "表現・鑑賞", subtitle: "STAGE 6 : テクニックと意図",
+                items: [
+                    {
+                        name: "表現技法", question: "比喩や擬人法などの名前と効果",
+                        example: "風が<span class='wavy-underline text-emerald-600 font-bold'>ささやいている</span>。（擬人法）<br>来たぞ、<span class='wavy-underline text-purple-600 font-bold'>我らのヒーローが</span>。（倒置法）",
+                        logic: "技法の効果は決まっている。<br>・擬人法（人間以外を人間にする）＝**生き生きとさせる**<br>・倒置法（言葉の順序を逆にする）＝**印象を強める（強調）**",
+                        technique: "【技のカタログ暗記】技の名前と効果をセットで覚えて、瞬殺せよ！",
+                        practices: [
+                            {
+                                passage: "太陽がニコニコと笑いかけ、小鳥たちが楽しそうに歌っている。",
+                                question: "この文章で使われている表現技法の名前と、その効果を答えなさい。",
+                                sampleAnswer: "擬人法。人間ではないものを人間のように表現し、生き生きとした印象を与える効果。",
+                                explanation: "太陽が「笑う」、小鳥が「歌う」など、人間以外のものを人間（擬人）に見立てる技法です。"
+                            },
+                            {
+                                passage: "決して忘れない。みんなと過ごしたあの素晴らしい日々を。",
+                                question: "この文章の表現技法を答えなさい。",
+                                sampleAnswer: "倒置法",
+                                explanation: "通常の「みんなと過ごした〜日々を、決して忘れない」という順番を逆にすることで、「忘れない！」という思いを強調する技法です。"
+                            },
+                            {
+                                passage: "夜空には、まるでこぼれ落ちそうな宝石箱のように星が輝いていた。",
+                                question: "この文章で使われている「まるで〜ように」という比喩の技法を何というか。",
+                                sampleAnswer: "直喩（ちょくゆ）",
+                                explanation: "「まるで〜のようだ」と直接的に例える技法を直喩法と言います。逆に「〜のようだ」を使わずに例える（例：彼はクラスの太陽だ）のを隠喩（暗喩）と言います。"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 7, title: "思考・表現", subtitle: "STAGE 7 : 新傾向問題",
+                items: [
+                    {
+                        name: "条件付き作文", question: "ルールに従って自分の意見を書く問題",
+                        example: "【条件】<br>①二段落で書くこと。<br>②<span class='bg-red-200 px-1 font-bold'>「環境保護」</span>という言葉を使うこと。",
+                        logic: "素晴らしい意見を書く必要はない。<span class='font-bold text-red-600'>条件（ルール）を100%守ること</span>が最優先。<br>まずは問題文の条件にグルグル丸をつけて、書き終わったら指差し確認しよう！",
+                        technique: "【ルール絶対主義】内容より「条件」。条件を守る者が作文を制す！",
+                        practices: [
+                            {
+                                passage: "テーマ：「学校に制服は必要か」",
+                                question: "上のテーマについてあなたの意見を書きなさい。\n【条件】\n①「個性」という言葉を使うこと。\n② 賛成か反対かを明らかにすること。",
+                                sampleAnswer: "私は学校に制服は必要ないと考える。なぜなら、私服を選ぶことで生徒一人ひとりの個性を表現することができるからだ。",
+                                explanation: "ルール絶対主義！「制服は必要ない（反対）」「個性」の2つの条件が入っていれば正解です。（もちろん賛成で書いてもOK）"
+                            },
+                            {
+                                passage: "テーマ：「将来の夢」",
+                                question: "あなたの将来の夢について、【条件】に従って書きなさい。\n【条件】\n①その夢を持った「きっかけ」を含めること。\n②二文で書くこと。",
+                                sampleAnswer: "私の将来の夢は看護師になることだ。小学生の時に入院した際、優しく励ましてくれた看護師さんに憧れたのがきっかけだ。",
+                                explanation: "「きっかけ」が書かれているか、「句点（。）が２つ＝二文」になっているかが採点基準です。"
+                            },
+                            {
+                                passage: "テーマ：「中学生のボランティア活動について」",
+                                question: "ボランティア活動に参加する意義について、あなたの意見を書きなさい。\n【条件】\n①「地域社会」という言葉を使うこと。",
+                                sampleAnswer: "ボランティア活動に参加することは、地域社会に貢献するだけでなく、自分自身の視野を広げる良い経験になると私は考える。",
+                                explanation: "「地域社会」という言葉を忘れずに組み込んでいれば、意見の内容自体は一般的なもので十分です。"
+                            }
+                        ]
+                    },
+                    {
+                        name: "複数資料の読み取り", question: "グラフと文章を組み合わせて答える問題",
+                        example: "グラフを見ると、<span class='border-l-4 border-blue-400 pl-1 font-bold'>2020年に急激に下がっている</span>。<br>本文を見ると、「2020年の出来事」について書いてある！",
+                        logic: "グラフの<span class='marker-yellow font-bold'>「一番高い」「一番低い」「大きく変化した」</span>ところに注目。<br>その特徴的な部分が、本文のどこで説明されているか探し出して合体させよう。",
+                        technique: "【トンガリ探し】グラフの「とんがっている（目立つ）部分」と本文を線で結べ！",
+                        practices: [
+                            {
+                                passage: "近年、プラスチックゴミによる海洋汚染が深刻化している。そのため、2020年7月から全国でレジ袋の有料化がスタートし、エコバッグを持参する人が増えた。",
+                                question: "（グラフ：2020年を境に、店舗でのレジ袋の辞退率が急激に上昇している）\nグラフと本文から、2020年以降に人々の行動がどう変化したと言えるか。",
+                                sampleAnswer: "レジ袋が有料化されたことで、エコバッグを持参し、レジ袋を辞退する人が急激に増えた。",
+                                explanation: "トンガリ探し！グラフの「辞退率の急激な上昇（2020年）」と、本文の「レジ袋有料化によりエコバッグを持参」を合体させて解答を作ります。"
+                            },
+                            {
+                                passage: "テレワークの普及により、満員電車での通勤ストレスが減ったと感じる人が多い。一方で、自宅では仕事に集中できない、運動不足になったという新たな課題も見えてきた。",
+                                question: "（グラフ：テレワークのデメリット調査で「運動不足」「集中できない」が高い割合を占める）\n資料と本文を合わせ、テレワークの普及によるマイナス面を答えなさい。",
+                                sampleAnswer: "自宅では仕事に集中できなかったり、運動不足になったりするという課題が生まれていること。",
+                                explanation: "グラフで割合の高い（とんがっている）部分が、本文の後半（新たな課題）とリンクしていることを読み取ります。"
+                            },
+                            {
+                                passage: "高齢化が進む日本では、農業の就業者の平均年齢が上がり続けている。若い世代が農業に関心を持ち、新規参入しやすい支援策が急務である。",
+                                question: "（グラフ：農業就業者のうち、65歳以上が占める割合が年々増加している）\nグラフが示す現状と、本文で述べられている課題をまとめて答えなさい。",
+                                sampleAnswer: "農業就業者の高齢化が進んでおり、若い世代の新規参入を支援することが課題となっている。",
+                                explanation: "グラフの特徴（高齢者の増加）と、本文の主張（若者の支援が急務）を繋ぎ合わせて文章を作成します。"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        let currentStageIndex = 0;
+        let currentItemIndex = 0;
+        
+        let currentPracticesList = [];
+        let currentPracticeIndex = 0;
+
+        // nullチェック付きイベントリスナー
+        const mainArea = document.getElementById('main-area');
+        if (mainArea) {
+            mainArea.addEventListener('wheel', (e) => {
+                if (e.deltaY !== 0) {
+                    e.preventDefault();
+                    mainArea.scrollLeft -= e.deltaY;
+                }
+            });
+        }
+
+        function buildMenu() {
+            const menuContainer = document.getElementById('menu-items');
+            if (!menuContainer) return;
+            menuContainer.innerHTML = '';
+            categories.forEach((cat, index) => {
+                const btn = document.createElement('button');
+                btn.className = `whitespace-nowrap px-4 py-2 rounded-full transition-colors duration-200 font-bold text-sm shadow-sm flex-none font-sans ${index === currentStageIndex ? 'bg-white text-emerald-700' : 'bg-emerald-700 text-emerald-100 hover:bg-emerald-500 border border-emerald-500'}`;
+                btn.innerHTML = `<span class="opacity-70 mr-1">S${cat.id}</span> ${cat.title}`;
+                btn.onclick = () => {
+                    currentStageIndex = index;
+                    currentItemIndex = 0;
+                    buildMenu();
+                    renderStage();
+                };
+                menuContainer.appendChild(btn);
+            });
+        }
+
+        function renderStage() {
+            if (!mainArea) return;
+            const cat = categories[currentStageIndex];
+            const item = cat.items[currentItemIndex];
+            mainArea.innerHTML = '';
+            
+            const card = document.createElement('div');
+            card.className = `inline-block h-[95%] w-auto bg-white rounded-xl shadow-md border-2 border-emerald-100 card-enter p-5 md:p-8 font-serif leading-loose box-border whitespace-normal overflow-x-auto relative mx-auto my-2`;
+            
+            let cardHTML = `
+                <div class="absolute top-2 left-2 text-slate-300 font-sans font-bold text-sm tategaki-upright">
+                    ${currentStageIndex + 1}-${currentItemIndex + 1}
+                </div>
+                <div class="inline-block align-top mr-2 md:mr-4">
+                    <span class="bg-emerald-600 text-white text-xs font-bold py-2 px-1 rounded-full mb-3 inline-block tategaki-upright font-sans">パターン</span>
+                    <h3 class="text-2xl md:text-3xl font-bold text-slate-800 leading-snug inline-block">${item.name}</h3>
+                </div>
+                
+                <div class="mr-2 md:mr-6 bg-slate-50 p-4 rounded-lg border-t-4 border-slate-300 inline-block align-top h-auto">
+                    <span class="text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded inline-block font-sans font-bold mb-3 tategaki-upright">問題</span>
+                    <p class="font-medium text-slate-700 inline-block">${item.question}</p>
+                </div>
+                
+                <div class="mr-2 md:mr-6 bg-slate-800 text-white p-6 rounded-xl shadow-inner relative inline-block align-top mt-2 h-auto min-w-[150px]">
+                    <span class="absolute top-2 -right-3 bg-yellow-400 text-yellow-900 text-xs font-bold px-1 py-2 rounded shadow transform -rotate-3 leading-none font-sans tategaki-upright z-10">例文</span>
+                    <p class="text-lg md:text-xl tracking-wide mt-2 inline-block">${item.example}</p>
+                </div>
+
+                <div id="answer-area" class="inline-block align-top">
+                    <div class="mr-2 md:mr-6 bg-emerald-50 p-5 rounded-xl border border-emerald-100 inline-block align-top">
+                        <span class="text-xs bg-emerald-200 text-emerald-800 px-2 py-1 rounded inline-block font-sans font-bold mb-3 tategaki-upright">解説</span>
+                        <p class="text-slate-700 inline-block">${item.logic}</p>
+                    </div>
+                    
+                    <div class="mr-2 md:mr-6 bg-red-50 border-2 border-red-200 p-6 rounded-xl relative transform transition hover:scale-[1.02] inline-block align-top mt-2">
+                        <div class="absolute -top-4 right-2 text-3xl tategaki-upright">🔥</div>
+                        <p class="font-bold text-red-600 text-sm font-sans mb-3 tategaki-upright">必殺技</p>
+                        <p class="text-lg md:text-xl font-black text-slate-800 pop-font inline-block">${item.technique}</p>
+                    </div>
+                    
+                    <div class="mr-2 md:mr-6 inline-block align-top mt-4">
+                        <button onclick="startAITraining()" class="bg-gradient-to-b from-indigo-500 to-purple-600 text-white font-bold py-8 px-5 rounded-xl shadow-lg transform transition hover:-translate-x-1 hover:shadow-xl font-sans tategaki-upright flex flex-col items-center gap-2 border-2 border-indigo-300">
+                            <span class="text-2xl" style="text-orientation: mixed;">📝</span>
+                            <span class="tracking-widest">実践特訓に挑戦</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            card.innerHTML = cardHTML;
+            mainArea.appendChild(card);
+            mainArea.scrollLeft = mainArea.scrollWidth;
+            updateFloatingButtons();
+        }
+
+        function updateFloatingButtons() {
+            const btnPrev = document.getElementById('btn-prev-floating');
+            const btnNext = document.getElementById('btn-next-floating');
+            const nextText = document.getElementById('next-text');
+
+            if (!btnPrev || !btnNext || !nextText) return;
+
+            if (currentStageIndex === 0 && currentItemIndex === 0) {
+                btnPrev.classList.add('hidden');
+            } else {
+                btnPrev.classList.remove('hidden');
+            }
+
+            const isLastItem = currentItemIndex === categories[currentStageIndex].items.length - 1;
+            const isLastStage = currentStageIndex === categories.length - 1;
+
+            if (isLastItem && isLastStage) {
+                btnNext.classList.add('hidden');
+            } else {
+                btnNext.classList.remove('hidden');
+                if (isLastItem) {
+                    nextText.textContent = "次のSTAGEへ";
+                    btnNext.classList.replace('bg-emerald-600', 'bg-orange-500');
+                    btnNext.classList.replace('hover:bg-emerald-500', 'hover:bg-orange-400');
+                } else {
+                    nextText.textContent = "次へ";
+                    btnNext.classList.replace('bg-orange-500', 'bg-emerald-600');
+                    btnNext.classList.replace('hover:bg-orange-400', 'hover:bg-emerald-500');
+                }
+            }
+        }
+
+        const btnNextEl = document.getElementById('btn-next-floating');
+        if (btnNextEl) {
+            btnNextEl.addEventListener('click', () => {
+                const cat = categories[currentStageIndex];
+                if (currentItemIndex < cat.items.length - 1) {
+                    currentItemIndex++;
+                } else if (currentStageIndex < categories.length - 1) {
+                    currentStageIndex++;
+                    currentItemIndex = 0;
+                    buildMenu();
+                }
+                renderStage();
+            });
+        }
+
+        const btnPrevEl = document.getElementById('btn-prev-floating');
+        if (btnPrevEl) {
+            btnPrevEl.addEventListener('click', () => {
+                if (currentItemIndex > 0) {
+                    currentItemIndex--;
+                } else if (currentStageIndex > 0) {
+                    currentStageIndex--;
+                    currentItemIndex = categories[currentStageIndex].items.length - 1;
+                    buildMenu();
+                }
+                renderStage();
+            });
+        }
+
+        let currentPracticeData = null;
+
+        window.startAITraining = function() {
+            const item = categories[currentStageIndex].items[currentItemIndex];
+            
+            currentPracticesList = item.practices || (item.practice ? [item.practice] : []);
+            currentPracticeIndex = 0;
+            currentPracticeData = currentPracticesList[currentPracticeIndex];
+            
+            const modal = document.getElementById('ai-modal');
+            const modalContent = document.getElementById('ai-modal-content');
+            
+            if (!modal || !modalContent) return;
+
+            document.getElementById('ai-pattern-name').textContent = item.name;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                modalContent.classList.remove('scale-95', 'opacity-0');
+                modalContent.classList.add('scale-100', 'opacity-100');
+            }, 10);
+
+            renderQuestionUI();
+        }
+
+        window.closeAIModal = function() {
+            const modal = document.getElementById('ai-modal');
+            const modalContent = document.getElementById('ai-modal-content');
+            if (!modal || !modalContent) return;
+
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 300);
+        }
+
+        window.renderQuestionUI = function() {
+            const body = document.getElementById('ai-body');
+            if (!body) return;
+
+            // 縦書き(左側)と横書き(右側)にレイアウトを分割
+            body.innerHTML = `
+                <!-- 問題エリア (縦書き) -->
+                <div class="w-full md:w-3/5 h-1/2 md:h-full p-4 md:p-6 overflow-x-auto overflow-y-hidden custom-scroll tategaki-layout bg-white border-b md:border-b-0 md:border-r border-slate-200 shadow-inner">
+                    <div class="inline-block h-[90%] align-top mr-2 md:mr-6">
+                        <span class="bg-indigo-600 text-white text-xs md:text-sm font-bold py-2 px-1 rounded inline-block mb-3 tategaki-upright font-sans">文章</span>
+                        <p class="text-slate-800 text-lg md:text-xl leading-loose md:leading-loose inline-block ml-4 font-serif">${currentPracticeData.passage}</p>
+                    </div>
+                    <div class="inline-block h-auto align-top bg-indigo-50 p-4 md:p-6 rounded-xl border-l-4 border-indigo-400 mt-4 md:mt-0">
+                        <span class="bg-pink-600 text-white text-xs md:text-sm font-bold py-2 px-1 rounded inline-block mb-3 tategaki-upright font-sans">設問</span>
+                        <p class="font-bold text-lg text-slate-800 inline-block leading-loose font-serif">${currentPracticeData.question}</p>
+                    </div>
+                </div>
+                
+                <!-- 入力・解答エリア (横書き) -->
+                <div id="ai-interaction-area" class="w-full md:w-2/5 h-1/2 md:h-full p-4 md:p-6 overflow-y-auto bg-slate-50 flex flex-col font-sans relative" style="writing-mode: horizontal-tb; text-orientation: mixed;">
+                    <div class="mb-4 flex-none">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="inline-block bg-slate-800 text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">Q. ${currentPracticeIndex + 1} / ${currentPracticesList.length}問中</span>
+                            <span class="text-xs text-slate-500 font-bold">🎯 高校入試レベル</span>
+                        </div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">自分の答えを書いてみよう：</label>
+                        <textarea id="ai-user-answer" rows="4" class="w-full p-3 border-2 border-slate-300 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition text-base md:text-lg shadow-inner bg-white" placeholder="ここに答えを入力（頭の中で考えるだけでもOK！）"></textarea>
+                    </div>
+                    
+                    <div class="mt-auto flex flex-col gap-3 flex-none pt-4">
+                        <button onclick="checkAnswer()" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-6 py-3.5 rounded-xl font-bold text-lg hover:from-indigo-500 hover:to-purple-500 shadow-lg transition transform hover:-translate-y-1">答え合わせをする</button>
+                        <button onclick="closeAIModal()" class="w-full bg-white border-2 border-slate-300 text-slate-600 px-4 py-2.5 rounded-xl font-bold hover:bg-slate-50 transition">やめる</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.checkAnswer = function() {
+            const answerInput = document.getElementById('ai-user-answer');
+            const userAnswer = answerInput ? answerInput.value.trim() : "";
+            const interactionArea = document.getElementById('ai-interaction-area');
+            if (!interactionArea) return;
+
+            interactionArea.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full space-y-4">
+                    <div class="animate-spin rounded-full h-12 w-12 border-4 border-pink-200 border-t-pink-500"></div>
+                    <p class="text-pink-600 font-bold animate-pulse text-lg">答えを準備中...</p>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const answerDisplay = userAnswer ? 
+                    `<div class="bg-white p-3 md:p-4 rounded-xl border border-slate-200 shadow-sm mt-3">
+                        <p class="text-xs text-slate-500 font-bold mb-1">あなたの答え</p>
+                        <p class="text-base md:text-lg font-medium text-slate-800">${userAnswer}</p>
+                    </div>` : '';
+                    
+                const isLastQuestion = currentPracticeIndex === currentPracticesList.length - 1;
+                const nextBtnText = isLastQuestion ? "💮 この特訓を完了する" : "▶ 次の問題へ進む";
+                const nextBtnAction = isLastQuestion ? "closeAIModal()" : "nextAITraining()";
+                const nextBtnClass = isLastQuestion ? "from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400" : "from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500";
+
+                interactionArea.innerHTML = `
+                    <div class="flex-grow overflow-y-auto custom-scroll pr-1 pb-4">
+                        <h3 class="text-lg md:text-xl font-bold text-center text-slate-700 mb-2">見比べてみよう！</h3>
+                        ${answerDisplay}
+                        <div class="bg-emerald-50 p-5 md:p-6 rounded-xl border-2 border-emerald-300 mt-5 relative shadow-sm">
+                            <span class="absolute -top-3 left-4 bg-emerald-500 text-white px-3 py-0.5 rounded-full text-xs font-bold shadow">模範解答</span>
+                            <p class="text-lg md:text-xl text-slate-800 font-bold text-center mt-2">${currentPracticeData.sampleAnswer}</p>
+                        </div>
+                        <div class="bg-pink-50 border-2 border-pink-200 p-4 md:p-5 rounded-xl shadow-sm mt-5 relative">
+                            <span class="absolute -top-3 left-4 bg-white px-2 text-xs font-bold text-pink-600">解説・アドバイス</span>
+                            <p class="text-sm md:text-base text-slate-800 leading-relaxed font-medium mt-1">${currentPracticeData.explanation}</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex flex-col gap-3 flex-none border-t border-slate-200 pt-4">
+                        <button onclick="${nextBtnAction}" class="w-full bg-gradient-to-r ${nextBtnClass} text-white px-4 py-3.5 rounded-xl font-bold text-lg shadow-lg transition transform hover:-translate-y-1">${nextBtnText}</button>
+                    </div>
+                `;
+            }, 600);
+        }
+        
+        window.nextAITraining = function() {
+            currentPracticeIndex++;
+            if (currentPracticeIndex < currentPracticesList.length) {
+                currentPracticeData = currentPracticesList[currentPracticeIndex];
+                renderQuestionUI();
+            }
+        }
+
+        // 初期化実行
+        buildMenu();
+        renderStage();
+    </script>
+</body>
+</html>
